@@ -11,9 +11,6 @@
 <!-- This site is hosted on Netlify. Anyone can build and deploy a site
      like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=2ec2d064-226a-4162-a5a7-645b3c3b5437
      Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=2ec2d064-226a-4162-a5a7-645b3c3b5437
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PawSpy – Pretty things for pretty pets</title>
 <meta name="description" content="PawSpy – treats and accessories for pets. Pets are more than just pets, they are family. Add to cart and order easily on WhatsApp.">
@@ -616,11 +613,6 @@ Pet: Sour, 1 May 2023</div>
   <div class="d-body">
     <div id="lines"></div>
     <div id="checkout">
-      <label class="field"><span data-i18n="lbl_name">Your name</span><input id="custName" type="text" autocomplete="name" placeholder="e.g. Shao" data-i18n-ph="ph_name"></label>
-      <label class="field"><span data-i18n="lbl_phone">Phone number</span><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 012-345 6789" data-i18n-ph="ph_phone"></label>
-      <label class="field"><span data-i18n="lbl_pet">Pet's name and birthday</span><input id="custPet" type="text" placeholder="e.g. Sour, 1 May 2023" data-i18n-ph="ph_pet"></label>
-      <label class="field"><span data-i18n="lbl_note">Delivery address or note</span><textarea id="custNote" rows="2" placeholder="Address, or anything we should know" data-i18n-ph="ph_note"></textarea></label>
-      <label class="field"><span data-i18n="lbl_voucher">Voucher code (optional)</span><input id="custVoucher" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. PAWSPY10" data-i18n-ph="ph_voucher"><small class="fnote" data-i18n="voucher_note">The voucher will be applied and you will be informed in WhatsApp.</small></label>
       <div class="preview"><small data-i18n="preview">This is the message we'll open in WhatsApp</small><div class="msg" id="bubble"></div></div>
     </div>
   </div>
@@ -896,15 +888,9 @@ function cartItems(){ return Object.entries(cart).map(([id, q]) => ({p: products
 function orderText(){
   const items = cartItems();
   const total = items.reduce((s, x) => s + x.p.price * x.q, 0);
-  const name = $('#custName').value.trim(), phone = $('#custPhone').value.trim(), pet = $('#custPet').value.trim(), voucher = $('#custVoucher').value.trim(), note = $('#custNote').value.trim();
   let t = `Hi ${CONFIG.STORE_NAME}, I'd like to order:\n\n`;
   items.forEach((x, i) => { t += `${i+1}. ${x.p.name} x${x.q} – ${money(x.p.price * x.q)}\n`; });
   t += `\nTotal: ${money(total)}`;
-  if(name) t += `\n\nName: ${name}`;
-  if(phone) t += `\nPhone: ${phone}`;
-  if(pet) t += `\nPet: ${pet}`;
-  if(voucher) t += `\nVoucher: ${voucher}`;
-  if(note) t += `\nNote: ${note}`;
   return t;
 }
 function renderCart(){
@@ -935,16 +921,6 @@ function openCart(o){
 function send(){
   clearErrs();
   if(!cartItems().length){ showSendMsg(tr('err_empty')); return; }
-  const name = $('#custName').value.trim(), phone = $('#custPhone').value.trim();
-  let first = null;
-  if(!name){ fieldErr('custName', 'err_name'); first = $('#custName'); }
-  if(phone.replace(/\D/g, '').length < 8){ fieldErr('custPhone', phone ? 'err_phone_bad' : 'err_phone'); first = first || $('#custPhone'); }
-  if(first){
-    showSendMsg(tr('err_fix'));
-    first.scrollIntoView({block: 'center', behavior: reduce ? 'auto' : 'smooth'});
-    first.focus({preventScroll: true});
-    return;
-  }
   window.open('https://wa.me/' + CONFIG.WHATSAPP_NUMBER + '?text=' + encodeURIComponent(orderText()), '_blank', 'noopener');
 }
 function goShop(q){
@@ -990,9 +966,7 @@ $('#closeCart').onclick = $('#scrim').onclick = () => openCart(false);
 document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if(qvId) closeQV(); else openCart(false); } });
 $('#qvClose').onclick = closeQV;
 $('#grid').addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.classList.contains('card')) openQV(e.target.dataset.id); });
-['custName','custPhone'].forEach(id => $('#' + id).addEventListener('input', () => $('#' + id).closest('.field').classList.remove('bad')));
 $('#search').oninput = e => { query = e.target.value.trim().toLowerCase(); renderGrid(); };
-$('#custName').oninput = $('#custPhone').oninput = $('#custPet').oninput = $('#custVoucher').oninput = $('#custNote').oninput = () => { if(cartItems().length) $('#bubble').textContent = orderText(); };
 $('#send').onclick = send;
 
 /* =========================================================
@@ -1250,7 +1224,6 @@ document.addEventListener('keydown', e => { if(e.key === 'Escape' && !adminEl.hi
 </script>
 </body>
 </html>
-<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="2ec2d064-226a-4162-a5a7-645b3c3b5437" data-app-host="app.netlify.com" data-account-tier="free"></script>
 <script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="2ec2d064-226a-4162-a5a7-645b3c3b5437" data-app-host="app.netlify.com" data-account-tier="free"></script>
 <script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="2ec2d064-226a-4162-a5a7-645b3c3b5437" data-app-host="app.netlify.com" data-account-tier="free"></script>
 <script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="2ec2d064-226a-4162-a5a7-645b3c3b5437" data-app-host="app.netlify.com" data-account-tier="free"></script>
