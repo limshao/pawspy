@@ -150,6 +150,19 @@ h2.title{font-family:var(--display);font-weight:400;font-size:clamp(2.1rem,4.4vw
 .card.in:hover{transform:rotate(0deg) translateY(-5px);transition-delay:0s}
 .pic{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--lilac)}
 .pic img{width:100%;height:100%;object-fit:cover}
+/* ---- photo gallery (several pictures per product) ---- */
+.gal-track{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.gal-track::-webkit-scrollbar{display:none}
+.gal-track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center}
+.gal-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.94);color:var(--plum);font-size:1.4rem;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .15s;box-shadow:0 6px 14px -6px rgba(59,31,63,.5)}
+.gal-nav.prev{left:8px}.gal-nav.next{right:8px}
+.pic:hover .gal-nav,.qv-pic:hover .gal-nav,.gal-nav:focus-visible{opacity:1}
+.gal-dots{position:absolute;bottom:9px;left:0;right:0;z-index:2;display:flex;justify-content:center;gap:5px;pointer-events:none}
+.gal-dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(59,31,63,.22);transition:width .2s,background .2s}
+.gal-dots i.on{width:16px;background:#fff}
+@media (hover:none){.gal-nav{display:none}}
+@media (max-width:860px){.pic .gal-dots{justify-content:flex-end;padding-right:10px}}
+
 .tag{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.92);color:var(--plum);font-size:.78rem;font-weight:800;padding:3px 11px;border-radius:999px}
 .body{padding:14px 6px 2px;display:flex;flex-direction:column;gap:4px;flex:1}
 .name{font-weight:800;font-size:1.08rem;line-height:1.25}
@@ -403,6 +416,7 @@ body.qvopen{overflow:hidden}
 .qv-card{position:relative;background:var(--white);border-radius:28px;max-width:780px;width:100%;max-height:calc(100vh - 40px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 30px 60px -20px rgba(59,31,63,.6)}
 .qv-pic{position:relative;aspect-ratio:1/1;background:var(--lilac)}
 .qv-pic img{width:100%;height:100%;object-fit:cover}
+#qvGal{position:absolute;inset:0}
 .qv-body{padding:34px 28px 28px;display:flex;flex-direction:column;gap:12px;justify-content:center}
 .qv-body h3{font-family:var(--display);font-weight:400;font-size:1.7rem;line-height:1.15}
 .qv-body p{color:var(--soft);font-weight:600;white-space:pre-line}
@@ -629,7 +643,7 @@ Pet: Sour, 1 May 2023</div>
 <div class="qv" id="qv" role="dialog" aria-modal="true" aria-labelledby="qvName">
   <div class="qv-card">
     <button class="qv-x" id="qvClose" aria-label="Close">✕</button>
-    <div class="qv-pic"><img id="qvImg" alt=""><span class="tag" id="qvTag"></span><span id="qvFlag"></span></div>
+    <div class="qv-pic"><div id="qvGal"></div><span class="tag" id="qvTag"></span><span id="qvFlag"></span></div>
     <div class="qv-body">
       <h3 id="qvName"></h3>
       <p id="qvDesc"></p>
@@ -680,6 +694,8 @@ try {
 } catch(e){}
 /* Sheet columns (row 1): name | price | type | image | description | status
    image       = Google Drive share link (file set to "Anyone with the link")
+                 Several photos: put more links in the same cell (separated by a space, comma or new line),
+                 or add extra columns named image2, image3, image4 ...
    description = optional short text shown under the product name
    status      = A (active, shown) or I (inactive, hidden). Blank counts as active.
                  Write "new" or "best seller" to show a small tag on the product photo.
@@ -706,10 +722,12 @@ function imgUrl(raw){
   return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w800' : raw;
 }
 const TINTS = ['#ffe4ee','#e9e0ff','#ffe6d6','#d8f4e6','#fff0b3'];
-function placeholder(type){
+function placeholder(type, k){
+  k = k || 0;
   type = type || '';
   let h = 0; for(const ch of type) h = (h * 31 + ch.charCodeAt(0)) % 997;
-  const emoji = /cat/i.test(type) ? '🐱' : /dog/i.test(type) ? '🐶' : /treat|food/i.test(type) ? '🦴' : '🐾';
+  let emoji = /cat/i.test(type) ? '🐱' : /dog/i.test(type) ? '🐶' : /treat|food/i.test(type) ? '🦴' : '🐾';
+  if(k) { emoji = ['', '🐾', '🎀', '❤️'][k] || emoji; h += k; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="${TINTS[h % TINTS.length]}"/><text x="100" y="125" font-size="80" text-anchor="middle">${emoji}</text></svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
@@ -735,16 +753,19 @@ function parseCSV(text){
 function rowsToProducts(rows){
   const head = rows[0].map(h => h.trim().toLowerCase());
   const col = k => head.indexOf(k);
-  const iN = col('name'), iP = col('price'), iT = col('type'), iI = col('image'), iS = col('status'), iD = col('description');
+  const iN = col('name'), iP = col('price'), iT = col('type'), iS = col('status'), iD = col('description');
+  const imgCols = head.map((h, k) => /^(image|photo|picture)s?(\s*\d+)?$/.test(h) ? k : -1).filter(k => k >= 0);
   if(iN < 0 || iP < 0) throw new Error('Sheet needs "name" and "price" columns in row 1.');
   return rows.slice(1).map((r, i) => {
+    const images = [...new Set(imgCols.flatMap(k => imgList(r[k])))];
     const status = iS >= 0 ? (r[iS] || '').trim().toLowerCase() : '';
     return {
       id: 'p' + i + '-' + (r[iN] || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       name: (r[iN] || '').trim(),
       price: parseFloat(String(r[iP] || '').replace(/[^0-9.]/g, '')) || 0,
       type: iT >= 0 ? (r[iT] || '').trim() : '',
-      image: iI >= 0 ? imgUrl(r[iI]) : '',
+      image: images[0] || '',
+      images,
       desc: iD >= 0 ? (r[iD] || '').trim() : '',
       soldOut: /sold/.test(status),
       badge: /sold/.test(status) ? '' : /new/.test(status) ? 'new' : /best|hot|popular/.test(status) ? 'best' : '',
@@ -752,6 +773,29 @@ function rowsToProducts(rows){
     };
   }).filter(p => p.name && !p.hidden);
 }
+
+
+/* ---------- photo gallery helpers ---------- */
+function imgList(raw){ return String(raw || '').split(/[\s,|;]+/).map(imgUrl).filter(Boolean); }
+function picHtml(p){
+  const fb = placeholder(p.type);
+  const one = (src, i) => `<img src="${esc(src)}" alt="${esc(p.name)}${p.images.length > 1 ? ' ' + (i + 1) : ''}"${i ? ' loading="lazy"' : ''} onerror="this.onerror=null;this.src='${fb}'">`;
+  if(!p.images || p.images.length < 2) return one(p.image || fb, 0).replace(' loading="lazy"', '');
+  return `<div class="gal-track">${p.images.map(one).join('')}</div>`
+    + `<button type="button" class="gal-nav prev" data-gal="-1" aria-label="Previous photo">‹</button>`
+    + `<button type="button" class="gal-nav next" data-gal="1" aria-label="Next photo">›</button>`
+    + `<div class="gal-dots" aria-hidden="true">${p.images.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>`;
+}
+function galStep(track, dir){
+  const w = track.clientWidth, n = track.children.length, i = Math.round(track.scrollLeft / w) + dir;
+  track.scrollTo({left: (i < 0 ? n - 1 : i >= n ? 0 : i) * w, behavior: 'smooth'});
+}
+document.addEventListener('scroll', e => {
+  const t = e.target; if(!t.classList || !t.classList.contains('gal-track')) return;
+  const dots = t.parentElement.querySelector('.gal-dots'); if(!dots) return;
+  const i = Math.round(t.scrollLeft / t.clientWidth);
+  [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+}, true);
 
 const DEMO = [
   {name:'Chicken Jerky Strips',price:18.9,type:'Treats',desc:'Soft chicken strips, no added sugar.',badge:'best'},
@@ -761,7 +805,7 @@ const DEMO = [
   {name:'Reflective Dog Harness',price:49.9,type:'Accessories',desc:'Adjustable and padded for night walks.'},
   {name:'Silicone Slow-Feed Bowl',price:22,type:'Accessories',desc:'Slows down fast eaters.'},
   {name:'Pom-Pom Grooming Brush',price:29,type:'Accessories',desc:'Gentle slicker brush for fluffy coats.'}
-].map((p,i) => ({...p, id:'d'+i, image:''}));
+].map((p,i) => { const images = (i === 0 || i === 1 || i === 4) ? [0, 1, 2].map(k => placeholder(p.type, k)) : []; return {...p, id:'d'+i, image: images[0] || '', images}; });
 
 /* ---------- state ---------- */
 let products = [], filterType = 'All', query = '', lastCount = 0;
@@ -867,7 +911,7 @@ function applyLang(){
 }
 
 /* ---------- quick view ---------- */
-let qvId = null;
+let qvId = null, qvGalFor = null;
 const badgeHtml = p => p.badge === 'new' ? `<span class="flag new">${tr('new')}</span>` : p.badge === 'best' ? `<span class="flag">${tr('best')}</span>` : '';
 function buyHtml(p, qty){
   return p.soldOut ? `<span class="add off">${tr('sold')}</span>`
@@ -876,8 +920,7 @@ function buyHtml(p, qty){
 }
 function renderQV(){
   const p = products.find(x => x.id === qvId); if(!p) return closeQV();
-  const img = $('#qvImg'); img.onerror = () => { img.onerror = null; img.src = placeholder(p.type); };
-  img.src = p.image || placeholder(p.type); img.alt = p.name;
+  if(qvGalFor !== p.id){ $('#qvGal').innerHTML = picHtml(p); qvGalFor = p.id; }
   const tg = $('#qvTag'); tg.textContent = p.type || ''; tg.style.display = p.type ? '' : 'none';
   $('#qvFlag').innerHTML = badgeHtml(p);
   $('#qvName').textContent = p.name;
@@ -885,7 +928,7 @@ function renderQV(){
   $('#qvPrice').textContent = money(p.price);
   $('#qvAct').innerHTML = buyHtml(p, cart[p.id] || 0);
 }
-function openQV(id){ qvId = id; renderQV(); $('#qv').classList.add('show'); document.body.classList.add('qvopen'); $('#qvClose').focus(); }
+function openQV(id){ qvId = id; qvGalFor = null; renderQV(); $('#qv').classList.add('show'); document.body.classList.add('qvopen'); $('#qvClose').focus(); }
 function closeQV(){ qvId = null; $('#qv').classList.remove('show'); document.body.classList.remove('qvopen'); }
 
 /* ---------- order checks ---------- */
@@ -916,7 +959,7 @@ function renderGrid(animate = true){
       : `<button class="add" data-inc="${p.id}" aria-label="Add ${esc(p.name)} to cart">+</button>`;
     return `<article class="card${animate ? ' reveal' : ''}${p.soldOut ? ' is-sold' : ''}" data-id="${p.id}" tabindex="0" aria-haspopup="dialog" style="--r:${TILT[i % 4]}deg;--d:${(i % 4) * 70}ms;--t:${TAPE[i % 4]}">
       <div class="pic">
-        <img src="${esc(p.image || placeholder(p.type))}" alt="${esc(p.name)}" loading="lazy" onerror="this.onerror=null;this.src='${placeholder(p.type)}'">
+        ${picHtml(p)}
         ${p.type ? `<span class="tag">${esc(p.type)}</span>` : ''}
         ${badgeHtml(p)}
       </div>
@@ -1007,6 +1050,8 @@ function pop(rect){
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   if(e.target === $('#qv')) return closeQV();
+  const gb = e.target.closest('[data-gal]');
+  if(gb){ e.stopPropagation(); return galStep(gb.parentElement.querySelector('.gal-track'), +gb.dataset.gal); }
   const card = e.target.closest('.card');
   if(card && card.dataset.id && !e.target.closest('button')) return openQV(card.dataset.id);
   const t = e.target.closest('button'); if(!t) return;
@@ -1019,7 +1064,7 @@ document.addEventListener('click', e => {
 });
 $('#openCart').onclick = $('#cartbar').onclick = () => openCart(true);
 $('#closeCart').onclick = $('#scrim').onclick = () => openCart(false);
-document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if(qvId) closeQV(); else openCart(false); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if(qvId) closeQV(); else openCart(false); } else if(qvId && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ const t = document.querySelector('#qvGal .gal-track'); if(t) galStep(t, e.key === 'ArrowRight' ? 1 : -1); } });
 $('#qvClose').onclick = closeQV;
 $('#grid').addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.classList.contains('card')) openQV(e.target.dataset.id); });
 $('#search').oninput = e => { query = e.target.value.trim().toLowerCase(); renderGrid(); };
