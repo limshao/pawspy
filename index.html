@@ -151,6 +151,23 @@ h2.title{font-family:var(--display);font-weight:400;font-size:clamp(2.1rem,4.4vw
 .pic{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--lilac)}
 .pic img{width:100%;height:100%;object-fit:cover}
 /* ---- photo gallery (several pictures per product) ---- */
+
+/* ---- flavour picker ---- */
+.add{position:relative}
+.add-n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--plum);color:#fff;font:800 .72rem/20px var(--body);text-align:center;box-shadow:0 0 0 2px #fff}
+#qvPick{margin-top:2px}
+.pk-t{font-weight:800;font-size:.85rem;color:var(--plum);margin-bottom:8px}
+.pk-c{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{border:2px solid #f3d2df;background:#fff;color:var(--plum);font:800 .88rem var(--body);padding:7px 14px;border-radius:999px;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.fchip:hover{border-color:var(--rose)}
+.fchip.on{background:var(--rose);border-color:var(--rose);color:#fff}
+.fchip b{font-weight:800;opacity:.85;margin-left:4px}
+.pk-e{margin-top:8px;color:var(--rose-deep);font-weight:800;font-size:.85rem}
+.pk-c.shake{animation:fshake .4s}
+@keyframes fshake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.line .n small{display:block;font-weight:700;font-size:.78rem;color:#9b8fa0;margin-top:1px}
+.flv{font-size:.8rem;font-weight:700;color:#9b8fa0;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qv-body p.flv{font-size:.88rem;color:#9b8fa0;font-weight:700;white-space:normal;margin-top:-6px}
 .gal-track{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .gal-track::-webkit-scrollbar{display:none}
 .gal-track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center}
@@ -646,7 +663,9 @@ Pet: Sour, 1 May 2023</div>
     <div class="qv-pic"><div id="qvGal"></div><span class="tag" id="qvTag"></span><span id="qvFlag"></span></div>
     <div class="qv-body">
       <h3 id="qvName"></h3>
+      <p class="flv" id="qvFlv"></p>
       <p id="qvDesc"></p>
+      <div id="qvPick"></div>
       <div class="qv-buy"><span class="price" id="qvPrice"></span><div id="qvAct"></div></div>
     </div>
   </div>
@@ -693,6 +712,7 @@ try {
   if(o){ if(o.wa) CONFIG.WHATSAPP_NUMBER = o.wa; if(o.sheet) CONFIG.SHEET_CSV_URL = o.sheet; }
 } catch(e){}
 /* Sheet columns (row 1): name | price | type | image | description | status
+   flavour     = optional, flavours separated by commas (customers pick one before adding to cart)
    image       = Google Drive share link (file set to "Anyone with the link")
                  Several photos: put more links in the same cell (separated by a space, comma or new line),
                  or add extra columns named image2, image3, image4 ...
@@ -754,6 +774,7 @@ function rowsToProducts(rows){
   const head = rows[0].map(h => h.trim().toLowerCase());
   const col = k => head.indexOf(k);
   const iN = col('name'), iP = col('price'), iT = col('type'), iS = col('status'), iD = col('description');
+  const iF = head.findIndex(h => /^(flavou?rs?|口味)$/.test(h));
   const imgCols = head.map((h, k) => /^(image|photo|picture)s?(\s*\d+)?$/.test(h) ? k : -1).filter(k => k >= 0);
   if(iN < 0 || iP < 0) throw new Error('Sheet needs "name" and "price" columns in row 1.');
   return rows.slice(1).map((r, i) => {
@@ -766,6 +787,7 @@ function rowsToProducts(rows){
       type: iT >= 0 ? (r[iT] || '').trim() : '',
       image: images[0] || '',
       images,
+      flavors: iF >= 0 ? (r[iF] || '').split(/[\n,|;\/、，]+/).map(x => x.trim()).filter(Boolean) : [],
       desc: iD >= 0 ? (r[iD] || '').trim() : '',
       soldOut: /sold/.test(status),
       badge: /sold/.test(status) ? '' : /new/.test(status) ? 'new' : /best|hot|popular/.test(status) ? 'best' : '',
@@ -777,6 +799,7 @@ function rowsToProducts(rows){
 
 /* ---------- photo gallery helpers ---------- */
 function imgList(raw){ return String(raw || '').split(/[\s,|;]+/).map(imgUrl).filter(Boolean); }
+const flvText = p => p.flavors && p.flavors.length ? tr('flavours') + ' ' + p.flavors.join(' · ') : '';
 function picHtml(p){
   const fb = placeholder(p.type);
   const one = (src, i) => `<img src="${esc(src)}" alt="${esc(p.name)}${p.images.length > 1 ? ' ' + (i + 1) : ''}"${i ? ' loading="lazy"' : ''} onerror="this.onerror=null;this.src='${fb}'">`;
@@ -805,7 +828,7 @@ const DEMO = [
   {name:'Reflective Dog Harness',price:49.9,type:'Accessories',desc:'Adjustable and padded for night walks.'},
   {name:'Silicone Slow-Feed Bowl',price:22,type:'Accessories',desc:'Slows down fast eaters.'},
   {name:'Pom-Pom Grooming Brush',price:29,type:'Accessories',desc:'Gentle slicker brush for fluffy coats.'}
-].map((p,i) => { const images = (i === 0 || i === 1 || i === 4) ? [0, 1, 2].map(k => placeholder(p.type, k)) : []; return {...p, id:'d'+i, image: images[0] || '', images}; });
+].map((p,i) => { const flavors = ({0:['Chicken','Beef','Salmon'],1:['Salmon','Tuna'],2:['Original','Mint']})[i] || []; const images = (i === 0 || i === 1 || i === 4) ? [0, 1, 2].map(k => placeholder(p.type, k)) : []; return {...p, id:'d'+i, image: images[0] || '', images, flavors}; });
 
 /* ---------- state ---------- */
 let products = [], filterType = 'All', query = '', lastCount = 0;
@@ -861,7 +884,7 @@ fitHow(); addEventListener('resize', fitHow); addEventListener('load', fitHow);
    Shop products (names, descriptions) come from your Sheet and are shown as typed.
    The WhatsApp order message stays in English so you can read every order the same way.
    ========================================================= */
-const T = {"en": {"nav_shop": "Shop", "nav_how": "How It Works", "nav_about": "About Us", "cart": "Cart", "open_cart": "Open cart", "h1": "100% natural. Beautifully crafted.", "h1p": "We create 100% organic pet food and treats. Add to cart, then send your order on WhatsApp.", "shop_now": "Shop now", "h2": "Treats they will beg for.", "h2p": "Yummy snacks and chews, picked with love.", "shop_treats": "Shop treats", "h3": "Made fresh, made with love.", "h3p": "Wholesome bites for happy little tummies.", "h4": "Little luxuries, made to be seen.", "h4p": "Pretty harnesses and little extras for every walk.", "shop_acc": "Shop accessories", "hint": "Keep Scrolling", "shop_title": "Our Shop", "search": "Search products", "all": "All", "prod_1": "{n} product", "prod_n": "{n} products", "nomatch": "No products match. Try another word or category.", "how_title": "Order in three steps", "s1t": "Add to cart", "s1p": "Browse the shop and tap + on what you want.", "s2t": "Send on WhatsApp", "s2p": "Your order is written out for you. Tap send.", "s3t": "Order Confirmation", "s3p": "We reply with delivery details and how to make the payment.", "example": "Example order", "bubin": "Thanks Shao! Your order is confirmed. We'll send the delivery details now.", "about_title": "Our Story", "lead": "Started with a Little Paw & a Bigger Purpose.", "totop": "Back to top", "more1": "To us, pets are our family — a little part of our world, while we are their entire world. They may not be able to tell us what is good for them, but we can choose what goes into their bowls.<br><i class=g></i>That is why we started making our own treats, carefully choosing every ingredient and putting thought into their nutrition. Then we asked ourselves — why should this care stop with our own fur babies?<br><i class=g></i>With that thought, PawSpy was born. Not simply to sell pet treats, but to share the same love, care and commitment with every pet family.<br><i class=g></i>Because we cannot give them forever, but we can make the years we share healthier, happier and more meaningful.", "pull": "They are a little part of our world, while we are their entire world", "p1t": "Treats pets love", "p1p": "Snacks and chews for dogs and cats.", "p2t": "Accessories with style", "p2p": "Harnesses and everyday extras that look good too.", "p3t": "Easy ordering", "p3p": "Build your cart and send it on WhatsApp.", "follow_ig": "Follow us on Instagram", "thanks": "Thanks For Support", "chat_wa": "Chat on WhatsApp", "cart_title": "Your Cart", "lbl_name": "Your name", "ph_name": "e.g. Shao", "lbl_phone": "Phone number", "ph_phone": "e.g. 012-345 6789", "lbl_pet": "Pet's name and birthday", "ph_pet": "e.g. Sour, 1 May 2023", "lbl_note": "Delivery address or note", "ph_note": "Address, or anything we should know", "lbl_voucher": "Voucher code (optional)", "ph_voucher": "e.g. PAWSPY10", "voucher_note": "The voucher will be applied and you will be informed in WhatsApp.", "preview": "This is the message we'll open in WhatsApp", "total": "Total", "fee": "Delivery fee will be added on and will be informed in WhatsApp", "send": "Send order on WhatsApp", "view_cart": "View cart", "items_1": "{n} item · ", "items_n": "{n} items · ", "empty": "Your cart is empty. Add something your pet will like.", "each": "{p} each", "added": "Added! 🐾", "sold": "Sold out", "new": "✨ New", "best": "🔥 Best seller", "add_cart": "Add to cart", "close": "Close", "lang": "Language", "err_empty": "Your cart is empty. Add something your pet will like first 🐾", "err_name": "Please tell us your name.", "err_phone": "Please add your phone number so we can reach you.", "err_phone_bad": "That phone number looks too short. Please check it.", "err_fix": "Almost there! Please fill in the highlighted box."}, "zh": {"nav_shop": "商店", "nav_how": "如何下单", "nav_about": "关于我们", "cart": "购物车", "open_cart": "打开购物车", "h1": "100% 天然，匠心精制。", "h1p": "我们制作100%有机宠物食品与零食。加入购物车，然后通过 WhatsApp 发送订单。", "shop_now": "立即选购", "h2": "让它们馋到求你的零食。", "h2p": "美味的零食和耐嚼小食，用心挑选。", "shop_treats": "选购零食", "h3": "新鲜制作，用爱调制。", "h3p": "营养健康的小点心，给开心的小肚子。", "h4": "小小奢华，值得被看见。", "h4p": "漂亮的胸背带和小配件，陪每一次散步。", "shop_acc": "选购配件", "hint": "继续滚动", "shop_title": "我们的商店", "search": "搜索商品", "all": "全部", "prod_1": "{n} 件商品", "prod_n": "{n} 件商品", "nomatch": "没有符合的商品，请试试其他关键词或分类。", "how_title": "三步下单", "s1t": "加入购物车", "s1p": "浏览商店，点击 + 添加您想要的商品。", "s2t": "通过 WhatsApp 发送", "s2p": "订单内容会自动写好，点击发送即可。", "s3t": "订单确认", "s3p": "我们会回复送货详情和付款方式。", "example": "示例订单", "bubin": "谢谢 Shao！您的订单已确认，我们现在发送送货详情。", "about_title": "我们的故事", "lead": "始于一只小小的爪印，和一个更大的使命。", "totop": "回到顶部", "more1": "对我们来说，宠物就是我们的家人——是我们世界里小小的一部分，而我们，却是它们的全世界。它们无法告诉我们什么对它们好，但我们可以决定它们的碗里装着什么。<br><i class=g></i>所以我们开始自己制作零食，用心挑选每一种原料，认真考虑它们的营养。后来我们问自己：为什么这份用心，只能停留在我们自己的毛孩身上？<br><i class=g></i>带着这个想法，PawSpy 诞生了。我们不只是为了卖宠物零食，而是想把同样的爱、用心与承诺，分享给每一个宠物家庭。<br><i class=g></i>因为我们无法给它们永远，但可以让一起度过的岁月更健康、更快乐、更有意义。", "pull": "它们是我们世界里小小的一部分，而我们是它们的全世界", "p1t": "宠物爱吃的零食", "p1p": "狗狗和猫咪的零食与耐嚼小食。", "p2t": "有型的配件", "p2p": "胸背带和日常小配件，好看又实用。", "p3t": "轻松下单", "p3p": "建好购物车，通过 WhatsApp 发送。", "follow_ig": "在 Instagram 关注我们", "thanks": "感谢您的支持", "chat_wa": "WhatsApp 联系我们", "cart_title": "您的购物车", "lbl_name": "您的姓名", "ph_name": "例如：Shao", "lbl_phone": "电话号码", "ph_phone": "例如：012-345 6789", "lbl_pet": "宠物的名字和生日", "ph_pet": "例如：Sour，2023年5月1日", "lbl_note": "送货地址或备注", "ph_note": "地址，或其他需要我们知道的事", "lbl_voucher": "优惠码（选填）", "ph_voucher": "例如：PAWSPY10", "voucher_note": "优惠码将会套用，并通过 WhatsApp 通知您。", "preview": "这是我们将在 WhatsApp 中打开的信息（英文）", "total": "总计", "fee": "运费将另加，并会通过 WhatsApp 告知", "send": "通过 WhatsApp 发送订单", "view_cart": "查看购物车", "items_1": "{n} 件商品 · ", "items_n": "{n} 件商品 · ", "empty": "购物车是空的，加点您的宠物会喜欢的东西吧。", "each": "单价 {p}", "added": "已加入！🐾", "sold": "已售罄", "new": "✨ 新品", "best": "🔥 热卖", "add_cart": "加入购物车", "close": "关闭", "lang": "语言", "err_empty": "购物车是空的，先添加宠物会喜欢的东西吧 🐾", "err_name": "请填写您的姓名。", "err_phone": "请填写电话号码，方便我们联系您。", "err_phone_bad": "电话号码似乎太短，请检查一下。", "err_fix": "快好了！请填写标红的栏位。"}, "ms": {"nav_shop": "Kedai", "nav_how": "Cara Pesan", "nav_about": "Tentang Kami", "cart": "Troli", "open_cart": "Buka troli", "h1": "100% semula jadi, dihasilkan dengan indah.", "h1p": "Kami hasilkan makanan dan snek haiwan peliharaan 100% organik. Pilih, tambah ke troli, hantar di WhatsApp.", "shop_now": "Beli sekarang", "h2": "Snek yang buat mereka merayu.", "h2p": "Snek dan kunyahan yang sedap, dipilih dengan penuh kasih sayang.", "shop_treats": "Beli snek", "h3": "Dibuat segar, dibuat dengan kasih sayang.", "h3p": "Makanan sihat untuk perut kecil yang gembira.", "h4": "Kemewahan kecil, layak dilihat.", "h4p": "Tali dada yang cantik dan barangan kecil untuk setiap jalan-jalan.", "shop_acc": "Beli aksesori", "hint": "Tatal ke bawah", "shop_title": "Kedai Kami", "search": "Cari produk", "all": "Semua", "prod_1": "{n} produk", "prod_n": "{n} produk", "nomatch": "Tiada produk sepadan. Cuba perkataan atau kategori lain.", "how_title": "Pesan dalam tiga langkah", "s1t": "Tambah ke troli", "s1p": "Layari kedai dan tekan + pada barang yang anda mahu.", "s2t": "Hantar melalui WhatsApp", "s2p": "Pesanan anda ditulis secara automatik. Tekan hantar.", "s3t": "Pengesahan Pesanan", "s3p": "Kami akan membalas dengan butiran penghantaran dan cara pembayaran.", "example": "Contoh pesanan", "bubin": "Terima kasih Shao! Pesanan anda telah disahkan. Kami akan hantar butiran penghantaran sekarang.", "about_title": "Kisah Kami", "lead": "Bermula dengan Sebuah Tapak Kaki Kecil & Tujuan yang Lebih Besar.", "totop": "Kembali ke atas", "more1": "Bagi kami, haiwan peliharaan ialah keluarga kami — sebahagian kecil dunia kami, sedangkan kami adalah seluruh dunia mereka. Mereka tidak dapat memberitahu kami apa yang baik untuk mereka, tetapi kami boleh memilih apa yang masuk ke dalam mangkuk mereka.<br><i class=g></i>Itulah sebabnya kami mula membuat snek sendiri, memilih setiap bahan dengan teliti dan mengambil kira pemakanan mereka. Kemudian kami bertanya pada diri sendiri — mengapa penjagaan ini harus terhenti pada anak berbulu kami sahaja?<br><i class=g></i>Dengan fikiran itu, PawSpy dilahirkan. Bukan sekadar untuk menjual snek haiwan peliharaan, tetapi untuk berkongsi kasih sayang, penjagaan dan komitmen yang sama dengan setiap keluarga haiwan peliharaan.<br><i class=g></i>Kerana kami tidak dapat memberi mereka selama-lamanya, tetapi kami boleh menjadikan tahun-tahun yang kita kongsi lebih sihat, lebih bahagia dan lebih bermakna.", "pull": "Mereka sebahagian kecil dunia kami, sedangkan kami seluruh dunia mereka", "p1t": "Snek yang disukai haiwan", "p1p": "Snek dan kunyahan untuk anjing dan kucing.", "p2t": "Aksesori bergaya", "p2p": "Tali dada dan barangan harian yang nampak cantik juga.", "p3t": "Pesanan mudah", "p3p": "Susun troli anda dan hantar melalui WhatsApp.", "follow_ig": "Ikuti kami di Instagram", "thanks": "Terima Kasih Atas Sokongan", "chat_wa": "Sembang di WhatsApp", "cart_title": "Troli Anda", "lbl_name": "Nama anda", "ph_name": "cth. Shao", "lbl_phone": "Nombor telefon", "ph_phone": "cth. 012-345 6789", "lbl_pet": "Nama dan hari jadi haiwan peliharaan", "ph_pet": "cth. Sour, 1 Mei 2023", "lbl_note": "Alamat penghantaran atau nota", "ph_note": "Alamat, atau apa-apa yang perlu kami tahu", "lbl_voucher": "Kod baucar (pilihan)", "ph_voucher": "cth. PAWSPY10", "voucher_note": "Baucar akan digunakan dan anda akan dimaklumkan melalui WhatsApp.", "preview": "Ini mesej yang akan dibuka di WhatsApp (dalam Bahasa Inggeris)", "total": "Jumlah", "fee": "Kos penghantaran akan ditambah dan akan dimaklumkan melalui WhatsApp", "send": "Hantar pesanan melalui WhatsApp", "view_cart": "Lihat troli", "items_1": "{n} item · ", "items_n": "{n} item · ", "empty": "Troli anda kosong. Tambah sesuatu yang disukai haiwan anda.", "each": "{p} setiap satu", "added": "Ditambah! 🐾", "sold": "Habis dijual", "new": "✨ Baharu", "best": "🔥 Terlaris", "add_cart": "Tambah ke troli", "close": "Tutup", "lang": "Bahasa", "err_empty": "Troli anda kosong. Tambah sesuatu yang disukai haiwan anda dahulu 🐾", "err_name": "Sila isi nama anda.", "err_phone": "Sila isi nombor telefon supaya kami boleh menghubungi anda.", "err_phone_bad": "Nombor telefon ini nampak terlalu pendek. Sila semak.", "err_fix": "Hampir siap! Sila isi ruangan yang ditandakan."}};
+const T = {"en": {"nav_shop": "Shop", "nav_how": "How It Works", "nav_about": "About Us", "cart": "Cart", "open_cart": "Open cart", "h1": "100% natural. Beautifully crafted.", "h1p": "We create 100% organic pet food and treats. Add to cart, then send your order on WhatsApp.", "shop_now": "Shop now", "h2": "Treats they will beg for.", "h2p": "Yummy snacks and chews, picked with love.", "shop_treats": "Shop treats", "h3": "Made fresh, made with love.", "h3p": "Wholesome bites for happy little tummies.", "h4": "Little luxuries, made to be seen.", "h4p": "Pretty harnesses and little extras for every walk.", "shop_acc": "Shop accessories", "hint": "Keep Scrolling", "shop_title": "Our Shop", "search": "Search products", "all": "All", "prod_1": "{n} product", "prod_n": "{n} products", "nomatch": "No products match. Try another word or category.", "how_title": "Order in three steps", "s1t": "Add to cart", "s1p": "Browse the shop and tap + on what you want.", "s2t": "Send on WhatsApp", "s2p": "Your order is written out for you. Tap send.", "s3t": "Order Confirmation", "s3p": "We reply with delivery details and how to make the payment.", "example": "Example order", "bubin": "Thanks Shao! Your order is confirmed. We'll send the delivery details now.", "about_title": "Our Story", "lead": "Started with a Little Paw & a Bigger Purpose.", "flavours": "Flavours:", "pickflv": "Choose a flavour", "flv_err": "Please choose a flavour first", "totop": "Back to top", "more1": "To us, pets are our family — a little part of our world, while we are their entire world. They may not be able to tell us what is good for them, but we can choose what goes into their bowls.<br><i class=g></i>That is why we started making our own treats, carefully choosing every ingredient and putting thought into their nutrition. Then we asked ourselves — why should this care stop with our own fur babies?<br><i class=g></i>With that thought, PawSpy was born. Not simply to sell pet treats, but to share the same love, care and commitment with every pet family.<br><i class=g></i>Because we cannot give them forever, but we can make the years we share healthier, happier and more meaningful.", "pull": "They are a little part of our world, while we are their entire world", "p1t": "Treats pets love", "p1p": "Snacks and chews for dogs and cats.", "p2t": "Accessories with style", "p2p": "Harnesses and everyday extras that look good too.", "p3t": "Easy ordering", "p3p": "Build your cart and send it on WhatsApp.", "follow_ig": "Follow us on Instagram", "thanks": "Thanks For Support", "chat_wa": "Chat on WhatsApp", "cart_title": "Your Cart", "lbl_name": "Your name", "ph_name": "e.g. Shao", "lbl_phone": "Phone number", "ph_phone": "e.g. 012-345 6789", "lbl_pet": "Pet's name and birthday", "ph_pet": "e.g. Sour, 1 May 2023", "lbl_note": "Delivery address or note", "ph_note": "Address, or anything we should know", "lbl_voucher": "Voucher code (optional)", "ph_voucher": "e.g. PAWSPY10", "voucher_note": "The voucher will be applied and you will be informed in WhatsApp.", "preview": "This is the message we'll open in WhatsApp", "total": "Total", "fee": "Delivery fee will be added on and will be informed in WhatsApp", "send": "Send order on WhatsApp", "view_cart": "View cart", "items_1": "{n} item · ", "items_n": "{n} items · ", "empty": "Your cart is empty. Add something your pet will like.", "each": "{p} each", "added": "Added! 🐾", "sold": "Sold out", "new": "✨ New", "best": "🔥 Best seller", "add_cart": "Add to cart", "close": "Close", "lang": "Language", "err_empty": "Your cart is empty. Add something your pet will like first 🐾", "err_name": "Please tell us your name.", "err_phone": "Please add your phone number so we can reach you.", "err_phone_bad": "That phone number looks too short. Please check it.", "err_fix": "Almost there! Please fill in the highlighted box."}, "zh": {"nav_shop": "商店", "nav_how": "如何下单", "nav_about": "关于我们", "cart": "购物车", "open_cart": "打开购物车", "h1": "100% 天然，匠心精制。", "h1p": "我们制作100%有机宠物食品与零食。加入购物车，然后通过 WhatsApp 发送订单。", "shop_now": "立即选购", "h2": "让它们馋到求你的零食。", "h2p": "美味的零食和耐嚼小食，用心挑选。", "shop_treats": "选购零食", "h3": "新鲜制作，用爱调制。", "h3p": "营养健康的小点心，给开心的小肚子。", "h4": "小小奢华，值得被看见。", "h4p": "漂亮的胸背带和小配件，陪每一次散步。", "shop_acc": "选购配件", "hint": "继续滚动", "shop_title": "我们的商店", "search": "搜索商品", "all": "全部", "prod_1": "{n} 件商品", "prod_n": "{n} 件商品", "nomatch": "没有符合的商品，请试试其他关键词或分类。", "how_title": "三步下单", "s1t": "加入购物车", "s1p": "浏览商店，点击 + 添加您想要的商品。", "s2t": "通过 WhatsApp 发送", "s2p": "订单内容会自动写好，点击发送即可。", "s3t": "订单确认", "s3p": "我们会回复送货详情和付款方式。", "example": "示例订单", "bubin": "谢谢 Shao！您的订单已确认，我们现在发送送货详情。", "about_title": "我们的故事", "lead": "始于一只小小的爪印，和一个更大的使命。", "flavours": "口味：", "pickflv": "选择口味", "flv_err": "请先选择口味", "totop": "回到顶部", "more1": "对我们来说，宠物就是我们的家人——是我们世界里小小的一部分，而我们，却是它们的全世界。它们无法告诉我们什么对它们好，但我们可以决定它们的碗里装着什么。<br><i class=g></i>所以我们开始自己制作零食，用心挑选每一种原料，认真考虑它们的营养。后来我们问自己：为什么这份用心，只能停留在我们自己的毛孩身上？<br><i class=g></i>带着这个想法，PawSpy 诞生了。我们不只是为了卖宠物零食，而是想把同样的爱、用心与承诺，分享给每一个宠物家庭。<br><i class=g></i>因为我们无法给它们永远，但可以让一起度过的岁月更健康、更快乐、更有意义。", "pull": "它们是我们世界里小小的一部分，而我们是它们的全世界", "p1t": "宠物爱吃的零食", "p1p": "狗狗和猫咪的零食与耐嚼小食。", "p2t": "有型的配件", "p2p": "胸背带和日常小配件，好看又实用。", "p3t": "轻松下单", "p3p": "建好购物车，通过 WhatsApp 发送。", "follow_ig": "在 Instagram 关注我们", "thanks": "感谢您的支持", "chat_wa": "WhatsApp 联系我们", "cart_title": "您的购物车", "lbl_name": "您的姓名", "ph_name": "例如：Shao", "lbl_phone": "电话号码", "ph_phone": "例如：012-345 6789", "lbl_pet": "宠物的名字和生日", "ph_pet": "例如：Sour，2023年5月1日", "lbl_note": "送货地址或备注", "ph_note": "地址，或其他需要我们知道的事", "lbl_voucher": "优惠码（选填）", "ph_voucher": "例如：PAWSPY10", "voucher_note": "优惠码将会套用，并通过 WhatsApp 通知您。", "preview": "这是我们将在 WhatsApp 中打开的信息（英文）", "total": "总计", "fee": "运费将另加，并会通过 WhatsApp 告知", "send": "通过 WhatsApp 发送订单", "view_cart": "查看购物车", "items_1": "{n} 件商品 · ", "items_n": "{n} 件商品 · ", "empty": "购物车是空的，加点您的宠物会喜欢的东西吧。", "each": "单价 {p}", "added": "已加入！🐾", "sold": "已售罄", "new": "✨ 新品", "best": "🔥 热卖", "add_cart": "加入购物车", "close": "关闭", "lang": "语言", "err_empty": "购物车是空的，先添加宠物会喜欢的东西吧 🐾", "err_name": "请填写您的姓名。", "err_phone": "请填写电话号码，方便我们联系您。", "err_phone_bad": "电话号码似乎太短，请检查一下。", "err_fix": "快好了！请填写标红的栏位。"}, "ms": {"nav_shop": "Kedai", "nav_how": "Cara Pesan", "nav_about": "Tentang Kami", "cart": "Troli", "open_cart": "Buka troli", "h1": "100% semula jadi, dihasilkan dengan indah.", "h1p": "Kami hasilkan makanan dan snek haiwan peliharaan 100% organik. Pilih, tambah ke troli, hantar di WhatsApp.", "shop_now": "Beli sekarang", "h2": "Snek yang buat mereka merayu.", "h2p": "Snek dan kunyahan yang sedap, dipilih dengan penuh kasih sayang.", "shop_treats": "Beli snek", "h3": "Dibuat segar, dibuat dengan kasih sayang.", "h3p": "Makanan sihat untuk perut kecil yang gembira.", "h4": "Kemewahan kecil, layak dilihat.", "h4p": "Tali dada yang cantik dan barangan kecil untuk setiap jalan-jalan.", "shop_acc": "Beli aksesori", "hint": "Tatal ke bawah", "shop_title": "Kedai Kami", "search": "Cari produk", "all": "Semua", "prod_1": "{n} produk", "prod_n": "{n} produk", "nomatch": "Tiada produk sepadan. Cuba perkataan atau kategori lain.", "how_title": "Pesan dalam tiga langkah", "s1t": "Tambah ke troli", "s1p": "Layari kedai dan tekan + pada barang yang anda mahu.", "s2t": "Hantar melalui WhatsApp", "s2p": "Pesanan anda ditulis secara automatik. Tekan hantar.", "s3t": "Pengesahan Pesanan", "s3p": "Kami akan membalas dengan butiran penghantaran dan cara pembayaran.", "example": "Contoh pesanan", "bubin": "Terima kasih Shao! Pesanan anda telah disahkan. Kami akan hantar butiran penghantaran sekarang.", "about_title": "Kisah Kami", "lead": "Bermula dengan Sebuah Tapak Kaki Kecil & Tujuan yang Lebih Besar.", "flavours": "Perisa:", "pickflv": "Pilih perisa", "flv_err": "Sila pilih perisa dahulu", "totop": "Kembali ke atas", "more1": "Bagi kami, haiwan peliharaan ialah keluarga kami — sebahagian kecil dunia kami, sedangkan kami adalah seluruh dunia mereka. Mereka tidak dapat memberitahu kami apa yang baik untuk mereka, tetapi kami boleh memilih apa yang masuk ke dalam mangkuk mereka.<br><i class=g></i>Itulah sebabnya kami mula membuat snek sendiri, memilih setiap bahan dengan teliti dan mengambil kira pemakanan mereka. Kemudian kami bertanya pada diri sendiri — mengapa penjagaan ini harus terhenti pada anak berbulu kami sahaja?<br><i class=g></i>Dengan fikiran itu, PawSpy dilahirkan. Bukan sekadar untuk menjual snek haiwan peliharaan, tetapi untuk berkongsi kasih sayang, penjagaan dan komitmen yang sama dengan setiap keluarga haiwan peliharaan.<br><i class=g></i>Kerana kami tidak dapat memberi mereka selama-lamanya, tetapi kami boleh menjadikan tahun-tahun yang kita kongsi lebih sihat, lebih bahagia dan lebih bermakna.", "pull": "Mereka sebahagian kecil dunia kami, sedangkan kami seluruh dunia mereka", "p1t": "Snek yang disukai haiwan", "p1p": "Snek dan kunyahan untuk anjing dan kucing.", "p2t": "Aksesori bergaya", "p2p": "Tali dada dan barangan harian yang nampak cantik juga.", "p3t": "Pesanan mudah", "p3p": "Susun troli anda dan hantar melalui WhatsApp.", "follow_ig": "Ikuti kami di Instagram", "thanks": "Terima Kasih Atas Sokongan", "chat_wa": "Sembang di WhatsApp", "cart_title": "Troli Anda", "lbl_name": "Nama anda", "ph_name": "cth. Shao", "lbl_phone": "Nombor telefon", "ph_phone": "cth. 012-345 6789", "lbl_pet": "Nama dan hari jadi haiwan peliharaan", "ph_pet": "cth. Sour, 1 Mei 2023", "lbl_note": "Alamat penghantaran atau nota", "ph_note": "Alamat, atau apa-apa yang perlu kami tahu", "lbl_voucher": "Kod baucar (pilihan)", "ph_voucher": "cth. PAWSPY10", "voucher_note": "Baucar akan digunakan dan anda akan dimaklumkan melalui WhatsApp.", "preview": "Ini mesej yang akan dibuka di WhatsApp (dalam Bahasa Inggeris)", "total": "Jumlah", "fee": "Kos penghantaran akan ditambah dan akan dimaklumkan melalui WhatsApp", "send": "Hantar pesanan melalui WhatsApp", "view_cart": "Lihat troli", "items_1": "{n} item · ", "items_n": "{n} item · ", "empty": "Troli anda kosong. Tambah sesuatu yang disukai haiwan anda.", "each": "{p} setiap satu", "added": "Ditambah! 🐾", "sold": "Habis dijual", "new": "✨ Baharu", "best": "🔥 Terlaris", "add_cart": "Tambah ke troli", "close": "Tutup", "lang": "Bahasa", "err_empty": "Troli anda kosong. Tambah sesuatu yang disukai haiwan anda dahulu 🐾", "err_name": "Sila isi nama anda.", "err_phone": "Sila isi nombor telefon supaya kami boleh menghubungi anda.", "err_phone_bad": "Nombor telefon ini nampak terlalu pendek. Sila semak.", "err_fix": "Hampir siap! Sila isi ruangan yang ditandakan."}};
 const LANG_KEY = 'pawspy_lang';
 let lang = 'en';
 try {
@@ -912,11 +935,19 @@ function applyLang(){
 
 /* ---------- quick view ---------- */
 let qvId = null, qvGalFor = null;
+/* ---------- flavour helpers (cart key = id, or id::flavour) ---------- */
+const pidOf = k => k.split('::')[0];
+const flOf = k => k.includes('::') ? k.slice(k.indexOf('::') + 2) : '';
+const keyOf = (p, fl) => fl ? p.id + '::' + fl : p.id;
+const qtyOf = id => Object.entries(cart).reduce((s, [k, q]) => s + (pidOf(k) === id ? q : 0), 0);
+let qvSel = null;
+
 const badgeHtml = p => p.badge === 'new' ? `<span class="flag new">${tr('new')}</span>` : p.badge === 'best' ? `<span class="flag">${tr('best')}</span>` : '';
-function buyHtml(p, qty){
+function buyHtml(p, qty, key){
+  key = key || p.id;
   return p.soldOut ? `<span class="add off">${tr('sold')}</span>`
-    : qty ? `<div class="stepper"><button data-dec="${p.id}" aria-label="Remove one ${esc(p.name)}">−</button><span>${qty}</span><button data-inc="${p.id}" aria-label="Add one ${esc(p.name)}">+</button></div>`
-    : `<button class="btn btn-rose" data-inc="${p.id}">${tr('add_cart')}</button>`;
+    : qty ? `<div class="stepper"><button data-dec="${esc(key)}" aria-label="Remove one ${esc(p.name)}">−</button><span>${qty}</span><button data-inc="${esc(key)}" aria-label="Add one ${esc(p.name)}">+</button></div>`
+    : `<button class="btn btn-rose" data-inc="${esc(key)}">${tr('add_cart')}</button>`;
 }
 function renderQV(){
   const p = products.find(x => x.id === qvId); if(!p) return closeQV();
@@ -924,11 +955,22 @@ function renderQV(){
   const tg = $('#qvTag'); tg.textContent = p.type || ''; tg.style.display = p.type ? '' : 'none';
   $('#qvFlag').innerHTML = badgeHtml(p);
   $('#qvName').textContent = p.name;
+  const fl = $('#qvFlv'); fl.textContent = flvText(p); fl.style.display = flvText(p) ? '' : 'none';
   const d = $('#qvDesc'); d.textContent = p.desc || ''; d.style.display = p.desc ? '' : 'none';
   $('#qvPrice').textContent = money(p.price);
-  $('#qvAct').innerHTML = buyHtml(p, cart[p.id] || 0);
+  const hasF = p.flavors && p.flavors.length;
+  if(hasF && qvSel && !p.flavors.includes(qvSel)) qvSel = null;
+  const pk = $('#qvPick');
+  if(hasF){
+    pk.style.display = ''; fl.style.display = 'none';
+    pk.innerHTML = `<div class="pk-t">${tr('pickflv')}</div><div class="pk-c" id="pkC">${p.flavors.map(f => { const n = cart[keyOf(p, f)] || 0; return `<button type="button" class="fchip${f === qvSel ? ' on' : ''}" data-flv="${esc(f)}" aria-pressed="${f === qvSel}">${esc(f)}${n ? `<b>×${n}</b>` : ''}</button>`; }).join('')}</div><div class="pk-e" id="pkErr" hidden>${tr('flv_err')}</div>`;
+    $('#qvAct').innerHTML = p.soldOut ? buyHtml(p, 0) : qvSel ? buyHtml(p, cart[keyOf(p, qvSel)] || 0, keyOf(p, qvSel)) : `<button class="btn btn-rose" data-needflv>${tr('add_cart')}</button>`;
+  } else {
+    pk.style.display = 'none'; pk.innerHTML = '';
+    $('#qvAct').innerHTML = buyHtml(p, cart[p.id] || 0);
+  }
 }
-function openQV(id){ qvId = id; qvGalFor = null; renderQV(); $('#qv').classList.add('show'); document.body.classList.add('qvopen'); $('#qvClose').focus(); }
+function openQV(id){ qvId = id; qvGalFor = null; const pp = products.find(x => x.id === id); qvSel = pp && pp.flavors && pp.flavors.length === 1 ? pp.flavors[0] : null; renderQV(); $('#qv').classList.add('show'); document.body.classList.add('qvopen'); $('#qvClose').focus(); }
 function closeQV(){ qvId = null; $('#qv').classList.remove('show'); document.body.classList.remove('qvopen'); }
 
 /* ---------- order checks ---------- */
@@ -953,8 +995,10 @@ function renderGrid(animate = true){
   $('#totalCount').textContent = products.length ? tr(list.length === 1 ? 'prod_1' : 'prod_n', {n: list.length}) : '';
   if(!list.length){ $('#grid').innerHTML = '<div class="state">' + tr('nomatch') + '</div>'; return; }
   $('#grid').innerHTML = list.map((p, i) => {
-    const qty = cart[p.id] || 0;
+    const hasF = p.flavors && p.flavors.length;
+    const qty = hasF ? qtyOf(p.id) : (cart[p.id] || 0);
     const buy = p.soldOut ? `<span class="add off">${tr('sold')}</span>`
+      : hasF ? `<button class="add" data-pick="${p.id}" aria-label="Choose a flavour for ${esc(p.name)}">+${qty ? `<span class="add-n">${qty}</span>` : ''}</button>`
       : qty ? `<div class="stepper"><button data-dec="${p.id}" aria-label="Remove one ${esc(p.name)}">−</button><span>${qty}</span><button data-inc="${p.id}" aria-label="Add one ${esc(p.name)}">+</button></div>`
       : `<button class="add" data-inc="${p.id}" aria-label="Add ${esc(p.name)} to cart">+</button>`;
     return `<article class="card${animate ? ' reveal' : ''}${p.soldOut ? ' is-sold' : ''}" data-id="${p.id}" tabindex="0" aria-haspopup="dialog" style="--r:${TILT[i % 4]}deg;--d:${(i % 4) * 70}ms;--t:${TAPE[i % 4]}">
@@ -965,6 +1009,7 @@ function renderGrid(animate = true){
       </div>
       <div class="body">
         <h3 class="name">${esc(p.name)}</h3>
+        ${flvText(p) ? `<p class="flv">${esc(flvText(p))}</p>` : ''}
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
         <div class="buy"><span class="price">${money(p.price)}</span>${buy}</div>
       </div>
@@ -975,7 +1020,7 @@ function renderGrid(animate = true){
 
 /* ---------- cart ---------- */
 function change(id, d){
-  const p = products.find(x => x.id === id); if(!p) return;
+  const p = products.find(x => x.id === pidOf(id)); if(!p) return;
   const n = (cart[id] || 0) + d;
   if(n <= 0) delete cart[id]; else cart[id] = n;
   save();
@@ -983,12 +1028,12 @@ function change(id, d){
   renderCart();
   if(qvId) renderQV();
 }
-function cartItems(){ return Object.entries(cart).map(([id, q]) => ({p: products.find(x => x.id === id), q})).filter(x => x.p); }
+function cartItems(){ return Object.entries(cart).map(([key, q]) => ({p: products.find(x => x.id === pidOf(key)), q, key, fl: flOf(key)})).filter(x => x.p); }
 function orderText(){
   const items = cartItems();
   const total = items.reduce((s, x) => s + x.p.price * x.q, 0);
   let t = `Hi ${CONFIG.STORE_NAME}, I'd like to order:\n\n`;
-  items.forEach((x, i) => { t += `${i+1}. ${x.p.name} x${x.q} – ${money(x.p.price * x.q)}\n`; });
+  items.forEach((x, i) => { t += `${i+1}. ${x.p.name}${x.fl ? ' (' + x.fl + ')' : ''} x${x.q} – ${money(x.p.price * x.q)}\n`; });
   t += `\nTotal: ${money(total)}`;
   return t;
 }
@@ -1006,8 +1051,8 @@ function renderCart(){
   $('#lines').innerHTML = items.length ? items.map(x => `
     <div class="line">
       <img src="${esc(x.p.image || placeholder(x.p.type))}" alt="" onerror="this.onerror=null;this.src='${placeholder(x.p.type)}'">
-      <div><div class="n">${esc(x.p.name)}</div><div class="p">${tr('each', {p: money(x.p.price)})}</div></div>
-      <div class="stepper"><button data-dec="${x.p.id}" aria-label="Remove one">−</button><span>${x.q}</span><button data-inc="${x.p.id}" aria-label="Add one">+</button></div>
+      <div><div class="n">${esc(x.p.name)}${x.fl ? `<small>${tr('flavours')} ${esc(x.fl)}</small>` : ''}</div><div class="p">${tr('each', {p: money(x.p.price)})}</div></div>
+      <div class="stepper"><button data-dec="${esc(x.key)}" aria-label="Remove one">−</button><span>${x.q}</span><button data-inc="${esc(x.key)}" aria-label="Add one">+</button></div>
     </div>`).join('') : '<div class="empty">' + tr('empty') + '<br><button class="btn btn-rose" data-q="">' + tr('shop_now') + '</button></div>';
   $('#checkout').style.display = items.length ? '' : 'none';
   if(items.length) $('#bubble').textContent = orderText();
@@ -1056,6 +1101,9 @@ document.addEventListener('click', e => {
   if(card && card.dataset.id && !e.target.closest('button')) return openQV(card.dataset.id);
   const t = e.target.closest('button'); if(!t) return;
   if(t.dataset.lang){ lang = t.dataset.lang; try{ localStorage.setItem(LANG_KEY, lang); }catch(err){} return applyLang(); }
+  if(t.dataset.pick) return openQV(t.dataset.pick);
+  if(t.dataset.flv !== undefined){ qvSel = t.dataset.flv; return renderQV(); }
+  if(t.dataset.needflv !== undefined){ const er = $('#pkErr'), c = $('#pkC'); if(er) er.hidden = false; if(c){ c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } return; }
   if(t.dataset.inc){ const rc = t.getBoundingClientRect(); change(t.dataset.inc, 1); pop(rc); }
   else if(t.dataset.dec) change(t.dataset.dec, -1);
   else if(t.dataset.t !== undefined){ filterType = t.dataset.t; renderChips(); renderGrid(); }
@@ -1160,7 +1208,7 @@ async function load(){
       if(!res.ok) throw new Error('Could not load the sheet (' + res.status + '). Check it is published to the web.');
       products = rowsToProducts(parseCSV(await res.text()));
     }
-    Object.keys(cart).forEach(id => { if(!products.find(p => p.id === id)) delete cart[id]; });
+    Object.keys(cart).forEach(k => { const p = products.find(x => x.id === pidOf(k)), fl = flOf(k); if(!p || (p.flavors.length ? !p.flavors.includes(fl) : fl)) delete cart[k]; });
     save(); renderChips(); renderGrid();
   } catch(err){
     $('#grid').innerHTML = '<div class="state">' + esc(err.message) + '</div>';
