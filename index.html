@@ -171,6 +171,7 @@ h2.title{font-family:var(--display);font-weight:400;font-size:clamp(2.1rem,4.4vw
 @media (min-width:701px){.qv-pic{aspect-ratio:auto;min-height:440px}}
 @media (max-width:700px){#qvMeat,#qvPick{grid-template-columns:58px 1fr}.qv-body{padding:24px 20px 22px}}
 
+
 .mpick+.mpick{margin-top:2px}
 #qvMeat .pk-c+.pk-t{margin-top:10px}
 
@@ -533,6 +534,18 @@ body.qvopen{overflow:hidden}
 @media (max-width:349px){.mascot{display:none}}
 @media (max-width:700px){.qv{padding:0;align-items:flex-end}.qv-card{grid-template-columns:1fr;border-radius:28px 28px 0 0;max-height:92vh}.qv-pic{aspect-ratio:4/3}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* ---------- wider pop-up, no scrolling on computer ---------- */
+@media (min-width:701px){
+ .qv-card{max-width:980px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden}
+ .qv-pic{aspect-ratio:auto;min-height:0;height:min(500px,calc(100vh - 40px))}
+ .qv-body{padding:26px 30px 24px;gap:9px;min-width:0}
+ .qv-body h3{font-size:1.55rem}
+ .qv-body p{font-size:.92rem;line-height:1.4}
+ #qvMeat,#qvPick{grid-template-columns:70px minmax(0,1fr)}
+ .qv-buy{margin-top:4px;padding-top:10px}
+}
+@media (min-width:701px) and (max-height:620px){.qv-body{padding:18px 26px;gap:6px}.qv-body h3{font-size:1.3rem}.qv-body p{font-size:.84rem}}
+@media (max-width:700px){.qv-pic{aspect-ratio:16/10}}
 </style>
 </head>
 <body>
